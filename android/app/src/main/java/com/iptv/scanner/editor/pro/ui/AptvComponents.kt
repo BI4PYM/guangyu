@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -456,6 +459,10 @@ internal fun SelectionGroup(
     if (LocalAptvStyle.current) {
         var showSheet by remember { mutableStateOf(false) }
         val selectedLabel = options.find { it.first == selectedKey }?.second ?: ""
+        // Popup 是独立窗口，里面的 WindowInsets.navigationBars 拿不到宿主窗口的
+        // 导航栏 inset；必须在外层（设置面板所在窗口）先量出来，弹层内容自己让开，
+        // 否则三键导航栏会盖住最后一项（内核的 ExoPlayer / VO 的 MediaCodec）。
+        val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
         Row(
             modifier = Modifier
@@ -505,7 +512,7 @@ internal fun SelectionGroup(
                         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                         tonalElevation = 6.dp
                     ) {
-                        Column {
+                        Column(modifier = Modifier.padding(bottom = navBarBottom)) {
                             Text(
                                 text = title,
                                 fontSize = 16.sp,
