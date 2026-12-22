@@ -447,6 +447,10 @@ override var onSurfaceAboutToDestroy: (() -> Unit)? = null
                 // 只 detach 一次：surfaceDestroyed 可能已经 detach 过；
                 // 核心已废弃时跳过，否则主线程会等一把永远不放的核心锁（ANR）
                 if (surfaceAttached && !coreAbandoned) {
+                    // 与 surfaceDestroyed 同一顺序：先撤 VO/关窗，再清 wid、
+                    // 释放 Surface 引用，避免 vo_mediacodec_embed 以 WinID=0 重建。
+                    MPVLib.setPropertyString("vo", "null")
+                    MPVLib.setPropertyString("force-window", "no")
                     MPVLib.detachSurface()
                     surfaceAttached = false
                 }
@@ -839,7 +843,14 @@ override var onSurfaceAboutToDestroy: (() -> Unit)? = null
         //
         // 这里恢复与上游 mpv-android SurfaceHolder 回调一致的顺序：正常核心直接
         // detach，核心已被判定废弃时仍跳过，避免主线程等待死锁的核心。
+        //
+        // 仅同步 detach 还不够：detach 会把 wid 清 0，若此时 vo 仍是
+        // mediacodec_embed，VO 线程可能用 WinID=0 重新初始化并直接断言。
+        // 必须先撤掉 VO / 关闭窗口，再清 wid 并释放 Surface 引用（与上游
+        // BaseMPVView.surfaceDestroyed 的顺序一致）。
         try {
+            MPVLib.setPropertyString("vo", "null")
+            MPVLib.setPropertyString("force-window", "no")
             MPVLib.detachSurface()
             Log.i(TAG, "surfaceDestroyed: detached surface")
         } catch (e: Throwable) {
