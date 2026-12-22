@@ -73,7 +73,7 @@ jobs:
             Write-Host "$Label SHA256 check passed"
           }
 
-          $cavsUrl = "https://github.com/${{ github.repository }}/releases/download/libmpv-cavs-latest/mpv-dev-x86_64-cavs.7z"
+          $cavsUrl = "https://github.com/sumingyd/guangyu/releases/download/libmpv-cavs-latest/mpv-dev-x86_64-cavs.7z"
           $useCavs = $false
           try {
             Write-Host "Downloading CAVS-enabled libmpv from: $cavsUrl"
@@ -253,7 +253,7 @@ jobs:
           done
 
           # 2) CAVS/AVS 支持版覆盖（含 CAVS/AVS2/AVS3-P2/AV3A 解码）
-          AVS_URL="https://github.com/${{ github.repository }}/releases/download/${MPV_AVS_RELEASE}/libmpv-cavs-android.tar.gz"
+          AVS_URL="https://github.com/sumingyd/guangyu/releases/download/${MPV_AVS_RELEASE}/libmpv-cavs-android.tar.gz"
           echo "Downloading CAVS/AVS-enabled libmpv from: $AVS_URL"
           curl -fsSL -o /tmp/mpv-avs.tar.gz "$AVS_URL"
           echo "$CAVS_ANDROID_SHA256  /tmp/mpv-avs.tar.gz" | sha256sum -c -

@@ -828,20 +828,22 @@ override var onSurfaceAboutToDestroy: (() -> Unit)? = null
             TraceLog.warn("render", "surfaceDestroyed 跳过 detachSurface：mpv 核心已废弃（避免 ANR）")
             return
         }
-        // 正常路径也不在主线程等核心锁：detach 只是把 Surface 从 VO 摘掉，
-        // mpv 侧持有 ANativeWindow 引用，延后几毫秒执行不会用到已销毁的 buffer。
-        MpvIo.enqueue("view-detach-surface") {
-            // detach 被延后执行期间可能已经有新 Surface 被 attach（旋转/重建 View）：
-            // 这时再 detach 会把新 Surface 一起摘掉，表现为黑屏。
-            if (surfaceAttached) {
-                Log.i(TAG, "surfaceDestroyed: 期间已重新 attach，跳过延迟 detach")
-                return@enqueue
-            }
-            try {
-                MPVLib.detachSurface()
-            } catch (e: Throwable) {
-                Log.w(TAG, "surfaceDestroyed: detachSurface failed: ${e.message}")
-            }
+        // 必须和 surfaceCreated 的 attachSurface 串行（两者都在主线程完成）。
+        //
+        // mpv-android 的 JNI 用同一个 static jobject 保存 Surface：attach 会
+        // NewGlobalRef + 写 wid，detach 会写 wid=0 + DeleteGlobalRef。把 detach
+        // 丢到 mpv-io 后，它可能在主线程已经 attach 新 Surface 之后才执行，把新
+        // 窗口的 wid/global ref 一起清掉；VO 线程随后在 vo_mediacodec_embed 的
+        // WinID 断言处 SIGABRT，或在 ANativeWindow_fromSurface 使用已删除的 JNI
+        // 引用而 SIGSEGV（全屏/旋转重建 Surface 时必现）。
+        //
+        // 这里恢复与上游 mpv-android SurfaceHolder 回调一致的顺序：正常核心直接
+        // detach，核心已被判定废弃时仍跳过，避免主线程等待死锁的核心。
+        try {
+            MPVLib.detachSurface()
+            Log.i(TAG, "surfaceDestroyed: detached surface")
+        } catch (e: Throwable) {
+            Log.w(TAG, "surfaceDestroyed: detachSurface failed: ${e.message}")
         }
     }
 
